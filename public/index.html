@@ -1,0 +1,100 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Civilización — Mundo Nuevo</title>
+<style>body{margin:0;font-family:system-ui;background:#1b2a1b;color:#fff;overflow:hidden}#ui{position:fixed;inset:0;pointer-events:none}
+#top{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.55);padding:8px 12px;border-radius:12px;font-size:15px}
+#craft{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.55);padding:10px;border-radius:12px;pointer-events:auto}
+#craft button{display:block;width:100%;margin:4px 0;padding:8px;border:0;border-radius:8px;background:#6b4f2a;color:#fff;font-size:14px}
+#chat{position:absolute;left:8px;bottom:8px;width:min(320px,70vw);background:rgba(0,0,0,.5);border-radius:12px;padding:8px;pointer-events:auto;font-size:13px}
+#msgs{height:80px;overflow:auto}#chat input{width:75%;padding:7px;border-radius:8px;border:0}
+#act{position:absolute;right:18px;bottom:24px;width:84px;height:84px;border-radius:50%;border:0;background:#d97706;color:#fff;font-size:17px;pointer-events:auto}
+#joy{position:absolute;left:24px;bottom:130px;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.15);pointer-events:auto}
+#stick{position:absolute;left:35px;top:35px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.6)}
+#login{position:fixed;inset:0;background:linear-gradient(#87b7d9,#3f6b35);display:flex;align-items:center;justify-content:center;z-index:5}
+.card{background:rgba(0,0,0,.65);padding:24px;border-radius:18px;text-align:center;width:min(340px,90vw)}
+.card input,.card select{width:90%;padding:11px;margin:7px;border-radius:10px;border:0;font-size:16px}
+.card button{padding:12px 28px;border:0;border-radius:12px;background:#d97706;color:#fff;font-size:17px}
+canvas{display:block}</style></head><body>
+<div id="login"><div class="card"><h1>🌍 Civilización</h1><p>Un mundo nuevo, sin aldeas.<br>Recolecta, craftea y crea tu ciudad… hasta convertirla en un imperio.</p>
+<input id="name" placeholder="Tu nombre" maxlength="20">
+<select id="cape"><option value="#7c3aed">Capa morada</option><option value="#dc2626">Capa roja</option><option value="#2563eb">Capa azul</option><option value="#059669">Capa verde</option><option value="#111827">Capa negra</option></select><br>
+<button onclick="start()">Entrar al mundo</button></div></div>
+<canvas id="cv"></canvas>
+<div id="ui"><div id="top"></div>
+<div id="craft"><b>Crafteo básico</b>
+<button onclick="build('fogata',5,3,0)">🔥 Fogata · 5🪵 3🪨</button>
+<button onclick="build('pared',6,0,0)">🧱 Pared · 6🪵</button>
+<button onclick="build('casa',25,10,0)">🏠 Casa · 25🪵 10🪨</button>
+<button onclick="build('granja',10,0,5)">🌾 Granja · 10🪵 5🍎</button>
+<button onclick="build('torre',30,25,0)">🏰 Torre · 30🪵 25🪨</button></div>
+<div id="chat"><div id="msgs"></div><input id="cin" placeholder="Chat…" maxlength="140"><button onclick="sendChat()">➤</button></div>
+<div id="joy"><div id="stick"></div></div><button id="act" onclick="gather()">Recolectar</button></div>
+<script>
+const WORLD=4000,cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+let W,H;function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight}addEventListener('resize',rs);rs();
+const id=Math.random().toString(36).slice(2,9);
+let me={id,name:'Jugador',cape:'#7c3aed',x:2000,y:2000},inv={madera:0,piedra:0,comida:0};
+let players=[],animals=[],buildings=[],resources=[],keys={},joy={x:0,y:0},started=false;
+function start(){me.name=document.getElementById('name').value.trim()||'Jugador';me.cape=document.getElementById('cape').value;
+document.getElementById('login').style.display='none';started=true;connect()}
+function connect(){const es=new EventSource('/events');es.onmessage=e=>{const d=JSON.parse(e.data);
+ if(d.type==='init'){resources=d.resources;buildings=d.buildings;(d.chat||[]).forEach(addMsg)}
+ if(d.type==='state'){players=d.players;animals=d.animals;buildings=d.buildings}
+ if(d.type==='resource'){const r=resources.find(r=>r.id===d.id);if(r)r.hp=d.hp}
+ if(d.type==='buildings')buildings=d.buildings;
+ if(d.type==='chat')addMsg(d.msg)}}
+function post(u,b){fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)})}
+setInterval(()=>{if(started)post('/update',me)},200);
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='e')gather()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+const joyEl=document.getElementById('joy'),stick=document.getElementById('stick');let joyOn=false;
+joyEl.addEventListener('pointerdown',e=>{joyOn=true;joyMove(e)});addEventListener('pointerup',()=>{joyOn=false;joy={x:0,y:0};stick.style.left='35px';stick.style.top='35px'});
+addEventListener('pointermove',e=>{if(joyOn)joyMove(e)});
+function joyMove(e){const r=joyEl.getBoundingClientRect();let dx=e.clientX-(r.left+55),dy=e.clientY-(r.top+55);
+const m=Math.min(1,Math.hypot(dx,dy)/45),a=Math.atan2(dy,dx);joy={x:Math.cos(a)*m,y:Math.sin(a)*m};
+stick.style.left=(35+joy.x*32)+'px';stick.style.top=(35+joy.y*32)+'px'}
+function gather(){let best=null,bd=90;for(const r of resources){if(r.hp<=0)continue;const d=Math.hypot(r.x-me.x,r.y-me.y);if(d<bd){bd=d;best=r}}
+ if(!best)return;post('/gather',{id:best.id});
+ if(best.type==='arbol')inv.madera+=2;else if(best.type==='roca')inv.piedra+=2;else inv.comida+=2;updateTop()}
+function build(type,m,p,c){if(inv.madera<m||inv.piedra<p||inv.comida<c){alert('Te faltan materiales');return}
+ inv.madera-=m;inv.piedra-=p;inv.comida-=c;
+ post('/build',{building:{type,x:me.x+50,y:me.y,owner:me.name}});updateTop()}
+function sendChat(){const i=document.getElementById('cin');if(!i.value.trim())return;post('/chat',{name:me.name,text:i.value});i.value=''}
+document.getElementById('cin').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat();e.stopPropagation()});
+function addMsg(m){const d=document.getElementById('msgs');d.innerHTML+='<div><b>'+m.name+':</b> '+m.text.replace(/</g,'&lt;')+'</div>';d.scrollTop=9999}
+function level(){const mine=buildings.filter(b=>b.owner===me.name).length;
+ return mine>=40?'👑 Imperio':mine>=20?'🏰 Ciudad':mine>=10?'🏘️ Pueblo':mine>=4?'🏡 Aldea':mine>=1?'⛺ Campamento':'🌱 Sin asentamiento'}
+function updateTop(){document.getElementById('top').innerHTML='🪵 '+inv.madera+' &nbsp;🪨 '+inv.piedra+' &nbsp;🍎 '+inv.comida+'<br>'+level()+' · Jugadores: '+(players.length||1)}
+setInterval(updateTop,500);
+const emoji={conejo:'🐇',ciervo:'🦌',oveja:'🐑',gallina:'🐔',fogata:'🔥',pared:'🧱',casa:'🏠',granja:'🌾',torre:'🏰'};
+function drawPlayer(p,cx,cy){const x=p.x-cx,y=p.y-cy;ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(x,y+16,16,6,0,0,7);ctx.fill();
+ ctx.fillStyle=p.cape||'#7c3aed';ctx.beginPath();ctx.moveTo(x-13,y+16);ctx.lineTo(x,y-18);ctx.lineTo(x+13,y+16);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#c0c6ce';ctx.fillRect(x-9,y-10,18,20);ctx.fillStyle='#f2c79b';ctx.beginPath();ctx.arc(x,y-18,9,0,7);ctx.fill();
+ ctx.fillStyle='#9aa3ad';ctx.beginPath();ctx.arc(x,y-21,9,Math.PI,0);ctx.fill();
+ ctx.fillStyle='#fff';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText(p.name,x,y-34)}
+function loop(){requestAnimationFrame(loop);if(!started)return;
+ let dx=joy.x,dy=joy.y;if(keys['a']||keys['arrowleft'])dx-=1;if(keys['d']||keys['arrowright'])dx+=1;
+ if(keys['w']||keys['arrowup'])dy-=1;if(keys['s']||keys['arrowdown'])dy+=1;
+ const m=Math.hypot(dx,dy);if(m>0){me.x=Math.max(30,Math.min(WORLD-30,me.x+dx/m*4));me.y=Math.max(30,Math.min(WORLD-30,me.y+dy/m*4))}
+ const cx=me.x-W/2,cy=me.y-H/2;
+ ctx.fillStyle='#5d8a45';ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='#54803e';for(let gx=-((cx%120)+120)%120;gx<W;gx+=120)for(let gy=-((cy%120)+120)%120;gy<H;gy+=120)ctx.fillRect(gx,gy,60,60);
+ ctx.fillStyle='#3b82c4';ctx.fillRect(2850-cx,-cy,180,WORLD);
+ const vis=(x,y)=>x-cx>-80&&x-cx<W+80&&y-cy>-80&&y-cy<H+80;
+ for(const b of buildings)if(vis(b.x,b.y)){ctx.font='44px serif';ctx.textAlign='center';ctx.fillText(emoji[b.type]||'🏠',b.x-cx,b.y-cy);
+  ctx.fillStyle='#fff';ctx.font='11px system-ui';ctx.fillText(b.owner,b.x-cx,b.y-cy+22)}
+ for(const r of resources)if(r.hp>0&&vis(r.x,r.y)){const x=r.x-cx,y=r.y-cy;
+  if(r.type==='arbol'){ctx.fillStyle='#6b4f2a';ctx.fillRect(x-4,y,8,18);ctx.fillStyle='#2e6b2e';ctx.beginPath();ctx.arc(x,y-14,24,0,7);ctx.fill();
+   ctx.fillStyle='#3d8b3d';ctx.beginPath();ctx.arc(x-12,y-4,16,0,7);ctx.arc(x+12,y-4,16,0,7);ctx.fill()}
+  else if(r.type==='roca'){ctx.fillStyle='#8a8f96';ctx.beginPath();ctx.ellipse(x,y,22,15,0,0,7);ctx.fill();ctx.fillStyle='#a7adb5';ctx.beginPath();ctx.ellipse(x-6,y-6,12,8,0,0,7);ctx.fill()}
+  else{ctx.fillStyle='#3d8b3d';ctx.beginPath();ctx.arc(x,y,16,0,7);ctx.fill();ctx.fillStyle='#e11d48';
+   [[-8,-4],[6,-8],[0,6],[10,4]].forEach(o=>{ctx.beginPath();ctx.arc(x+o[0],y+o[1],4,0,7);ctx.fill()})}}
+ ctx.font='30px serif';ctx.textAlign='center';
+ for(const a of animals)if(vis(a.x,a.y))ctx.fillText(emoji[a.kind],a.x-cx,a.y-cy);
+ for(const p of players)if(p.id!==id&&vis(p.x,p.y))drawPlayer(p,cx,cy);
+ drawPlayer(me,cx,cy);
+ ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(W-128,H-128,120,120);
+ ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(W-128+me.x/WORLD*120,H-128+me.y/WORLD*120,4,0,7);ctx.fill();
+ ctx.fillStyle='#fbbf24';for(const p of players){ctx.beginPath();ctx.arc(W-128+p.x/WORLD*120,H-128+p.y/WORLD*120,3,0,7);ctx.fill()}
+}
+loop();
+</script></body></html>
