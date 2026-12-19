@@ -1,0 +1,212 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Civilización — Mundo Nuevo</title>
+<style>body{margin:0;font-family:system-ui;background:#1b2a1b;color:#fff;overflow:hidden}#ui{position:fixed;inset:0;pointer-events:none}
+#top{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.55);padding:8px 12px;border-radius:12px;font-size:15px}
+#craft{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.55);padding:10px;border-radius:12px;pointer-events:auto}
+#craft button{display:block;width:100%;margin:4px 0;padding:8px;border:0;border-radius:8px;background:#6b4f2a;color:#fff;font-size:14px}
+#chat{position:absolute;left:8px;bottom:8px;width:min(320px,70vw);background:rgba(0,0,0,.5);border-radius:12px;padding:8px;pointer-events:auto;font-size:13px}
+#msgs{height:80px;overflow:auto}#chat input{width:75%;padding:7px;border-radius:8px;border:0}
+#act{position:absolute;right:18px;bottom:24px;width:84px;height:84px;border-radius:50%;border:0;background:#d97706;color:#fff;font-size:17px;pointer-events:auto}
+#joy{position:absolute;left:24px;bottom:130px;width:110px;height:110px;border-radius:50%;background:rgba(255,255,255,.15);pointer-events:auto}
+#stick{position:absolute;left:35px;top:35px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.6)}
+#login{position:fixed;inset:0;background:linear-gradient(#87b7d9,#3f6b35);display:flex;align-items:center;justify-content:center;z-index:5}
+.card{background:rgba(0,0,0,.65);padding:24px;border-radius:18px;text-align:center;width:min(340px,90vw)}
+.card input,.card select{width:90%;padding:11px;margin:7px;border-radius:10px;border:0;font-size:16px}
+.card button{padding:12px 28px;border:0;border-radius:12px;background:#d97706;color:#fff;font-size:17px}
+canvas{display:block}</style></head><body>
+<div id="login"><div class="card"><h1>🌍 Civilización</h1><p>Un mundo nuevo, sin aldeas.<br>Recolecta, craftea y crea tu ciudad… hasta convertirla en un imperio.</p>
+<input id="name" placeholder="Tu nombre" maxlength="20">
+<canvas id="prev" width="180" height="190" style="background:linear-gradient(#87b7d9,#5d8a45);border-radius:14px"></canvas>
+<select id="skin" onchange="updPrev()"><option value="#f2c79b">Piel clara</option><option value="#c68642">Piel morena</option><option value="#8d5524">Piel oscura</option><option value="#ffdbac">Piel muy clara</option></select>
+<select id="hair" onchange="updPrev()"><option value="corto">Pelo corto</option><option value="largo">Pelo largo</option><option value="cresta">Cresta</option><option value="calvo">Calvo</option></select>
+<select id="hairColor" onchange="updPrev()"><option value="#2b2118">Pelo negro</option><option value="#6b4423">Pelo castaño</option><option value="#e8c874">Pelo rubio</option><option value="#b91c1c">Pelo rojo</option><option value="#e5e7eb">Pelo blanco</option><option value="#2563eb">Pelo azul</option></select>
+<select id="armor" onchange="updPrev()"><option value="#c0c6ce">Armadura plata</option><option value="#374151">Armadura negra</option><option value="#b45309">Armadura dorada</option><option value="#7c2d12">Armadura cuero</option></select>
+<select id="weapon" onchange="updPrev()"><option value="espada">Espada</option><option value="hacha">Hacha</option><option value="arco">Arco</option><option value="baston">Bastón mágico</option></select>
+<select id="cape" onchange="updPrev()"><option value="#7c3aed">Capa morada</option><option value="#dc2626">Capa roja</option><option value="#2563eb">Capa azul</option><option value="#059669">Capa verde</option><option value="#111827">Capa negra</option></select><br>
+<button onclick="start()">Entrar al mundo</button></div></div>
+<canvas id="cv"></canvas>
+<div id="ui"><div id="top"></div>
+<div id="craft"><b>Crafteo básico</b>
+<button onclick="build('fogata',5,3,0)">🔥 Fogata · 5🪵 3🪨</button>
+<button onclick="build('pared',6,0,0)">🧱 Pared · 6🪵</button>
+<button onclick="build('casa',25,10,0)">🏠 Casa · 25🪵 10🪨</button>
+<button onclick="build('granja',10,0,5)">🌾 Granja · 10🪵 5🍎</button>
+<button onclick="build('torre',30,25,0)">🏰 Torre · 30🪵 25🪨</button></div>
+<div id="chat"><div id="msgs"></div><input id="cin" placeholder="Chat…" maxlength="140"><button onclick="sendChat()">➤</button></div>
+<div id="joy"><div id="stick"></div></div><button id="act" onclick="gather()">Recolectar</button></div>
+<script>
+const WORLD=4000,cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+let W,H;function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight}addEventListener('resize',rs);rs();
+const id=Math.random().toString(36).slice(2,9);
+let me={id,name:'Jugador',cape:'#7c3aed',skin:'#f2c79b',hair:'corto',hairColor:'#2b2118',armor:'#c0c6ce',weapon:'espada',x:2000,y:2000,dir:1,moving:false},inv={madera:0,piedra:0,comida:0};
+let players=[],animals=[],buildings=[],resources=[],keys={},joy={x:0,y:0},started=false;
+function updPrev(){me.cape=document.getElementById('cape').value;me.skin=document.getElementById('skin').value;me.hair=document.getElementById('hair').value;me.hairColor=document.getElementById('hairColor').value;me.armor=document.getElementById('armor').value;me.weapon=document.getElementById('weapon').value;me.name=document.getElementById('name').value.trim()||'Jugador'}
+function start(){updPrev();try{localStorage.setItem('avatar',JSON.stringify({name:me.name,cape:me.cape,skin:me.skin,hair:me.hair,hairColor:me.hairColor,armor:me.armor,weapon:me.weapon}))}catch(e){}
+document.getElementById('login').style.display='none';started=true;connect()}
+function connect(){const es=new EventSource('/events');es.onmessage=e=>{const d=JSON.parse(e.data);
+ if(d.type==='init'){resources=d.resources;buildings=d.buildings;(d.chat||[]).forEach(addMsg)}
+ if(d.type==='state'){players=d.players;animals=d.animals;buildings=d.buildings}
+ if(d.type==='resource'){const r=resources.find(r=>r.id===d.id);if(r)r.hp=d.hp}
+ if(d.type==='buildings')buildings=d.buildings;
+ if(d.type==='chat')addMsg(d.msg)}}
+function post(u,b){fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)})}
+setInterval(()=>{if(started)post('/update',me)},200);
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='e')gather()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+const joyEl=document.getElementById('joy'),stick=document.getElementById('stick');let joyOn=false;
+joyEl.addEventListener('pointerdown',e=>{joyOn=true;joyMove(e)});addEventListener('pointerup',()=>{joyOn=false;joy={x:0,y:0};stick.style.left='35px';stick.style.top='35px'});
+addEventListener('pointermove',e=>{if(joyOn)joyMove(e)});
+function joyMove(e){const r=joyEl.getBoundingClientRect();let dx=e.clientX-(r.left+55),dy=e.clientY-(r.top+55);
+const m=Math.min(1,Math.hypot(dx,dy)/45),a=Math.atan2(dy,dx);joy={x:Math.cos(a)*m,y:Math.sin(a)*m};
+stick.style.left=(35+joy.x*32)+'px';stick.style.top=(35+joy.y*32)+'px'}
+function gather(){let best=null,bd=90;for(const r of resources){if(r.hp<=0)continue;const d=Math.hypot(r.x-me.x,r.y-me.y);if(d<bd){bd=d;best=r}}
+ if(!best)return;post('/gather',{id:best.id});
+ if(best.type==='arbol')inv.madera+=2;else if(best.type==='roca')inv.piedra+=2;else inv.comida+=2;updateTop()}
+function build(type,m,p,c){if(inv.madera<m||inv.piedra<p||inv.comida<c){alert('Te faltan materiales');return}
+ inv.madera-=m;inv.piedra-=p;inv.comida-=c;
+ post('/build',{building:{type,x:me.x+50,y:me.y,owner:me.name}});updateTop()}
+function sendChat(){const i=document.getElementById('cin');if(!i.value.trim())return;post('/chat',{name:me.name,text:i.value});i.value=''}
+document.getElementById('cin').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat();e.stopPropagation()});
+function addMsg(m){const d=document.getElementById('msgs');d.innerHTML+='<div><b>'+m.name+':</b> '+m.text.replace(/</g,'&lt;')+'</div>';d.scrollTop=9999}
+function level(){const mine=buildings.filter(b=>b.owner===me.name).length;
+ return mine>=40?'👑 Imperio':mine>=20?'🏰 Ciudad':mine>=10?'🏘️ Pueblo':mine>=4?'🏡 Aldea':mine>=1?'⛺ Campamento':'🌱 Sin asentamiento'}
+function updateTop(){document.getElementById('top').innerHTML='🪵 '+inv.madera+' &nbsp;🪨 '+inv.piedra+' &nbsp;🍎 '+inv.comida+'<br>'+level()+' · Jugadores: '+(players.length||1)}
+setInterval(updateTop,500);
+const emoji={conejo:'🐇',ciervo:'🦌',oveja:'🐑',gallina:'🐔',fogata:'🔥',pared:'🧱',casa:'🏠',granja:'🌾',torre:'🏰'};
+function drawPlayer(p,cx,cy){const x=p.x-cx,y=p.y-cy,t=Date.now()/130;
+ const moving=p.id===id?p.moving:(p._px!==undefined&&Math.hypot(p.x-p._px,p.y-p._py)>0.5);
+ if(p.id!==id){if(p._px!==undefined&&p.x!==p._px)p.dir=p.x>p._px?1:-1;p._px=p.x;p._py=p.y}
+ const dir=p.dir||1,sw=moving?Math.sin(t)*11:0,bob=moving?Math.abs(Math.sin(t))*3:Math.sin(Date.now()/600)*0.7;
+ ctx.fillStyle='rgba(0,0,0,.32)';ctx.beginPath();ctx.ellipse(x+5,y+24,20,7,0,0,7);ctx.fill();
+ ctx.save();ctx.translate(x,y-bob);ctx.scale(dir,1);
+ // capa ondeando detrás
+ ctx.fillStyle=p.cape||'#7c3aed';ctx.beginPath();ctx.moveTo(-6,-26);ctx.quadraticCurveTo(-26,-8+(moving?Math.sin(t)*4:0),-20,20);ctx.lineTo(-4,16);ctx.closePath();ctx.fill();
+ // piernas caminando (una adelante, otra atrás)
+ ctx.lineCap='round';
+ ctx.strokeStyle='#3f4756';ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(-4,8);ctx.lineTo(-4-sw,24);ctx.stroke();
+ ctx.strokeStyle='#596273';ctx.beginPath();ctx.moveTo(5,8);ctx.lineTo(5+sw,24);ctx.stroke();
+ ctx.fillStyle='#2b2118';ctx.fillRect(-10-sw,22,13,6);ctx.fillRect(-1+sw,22,13,6); // botas
+ // torso con armadura 3D
+ const tg=ctx.createLinearGradient(-13,0,13,0);tg.addColorStop(0,p.armor||'#9aa7b8');tg.addColorStop(.5,'#eef2f7');tg.addColorStop(1,p.armor||'#7d8a9c');
+ ctx.fillStyle=tg;ctx.beginPath();ctx.roundRect(-13,-24,26,34,7);ctx.fill();
+ ctx.fillStyle=p.cape||'#7c3aed';ctx.fillRect(-13,-24,26,7);
+ ctx.fillStyle='#6b4f2a';ctx.fillRect(-13,4,26,6);ctx.fillStyle='#fbbf24';ctx.fillRect(-4,4,8,6);
+ // brazo trasero balanceándose
+ ctx.strokeStyle='#8d99ab';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(-11,-18);ctx.lineTo(-15+sw*0.8,2);ctx.stroke();
+ ctx.fillStyle=p.skin||'#f2c79b';ctx.beginPath();ctx.arc(-15+sw*0.8,4,5,0,7);ctx.fill();
+ // brazo delantero con espada
+ ctx.strokeStyle='#aeb9c9';ctx.beginPath();ctx.moveTo(11,-18);ctx.lineTo(17-sw*0.8,0);ctx.stroke();
+ ctx.fillStyle=p.skin||'#f2c79b';ctx.beginPath();ctx.arc(17-sw*0.8,2,5,0,7);ctx.fill();
+ const hx=17-sw*0.8,hy=2;
+ if(p.weapon==='hacha'){ctx.strokeStyle='#6b4f2a';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(hx,hy+6);ctx.lineTo(hx+12,hy-20);ctx.stroke();ctx.fillStyle='#c0c6ce';ctx.beginPath();ctx.arc(hx+16,hy-18,11,-1.2,1.4);ctx.fill()}
+ else if(p.weapon==='arco'){ctx.strokeStyle='#6b4f2a';ctx.lineWidth=4;ctx.beginPath();ctx.arc(hx+8,hy-8,20,-1.2,1.2);ctx.stroke()}
+ else if(p.weapon==='baston'){ctx.strokeStyle='#6b4f2a';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(hx,hy+10);ctx.lineTo(hx+10,hy-26);ctx.stroke();ctx.fillStyle='#a855f7';ctx.beginPath();ctx.arc(hx+11,hy-30,7,0,7);ctx.fill()}
+ else{ctx.strokeStyle='#e8edf5';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(hx+13,hy-22);ctx.stroke()}
+ // cabeza persona con pelo y cara
+ ctx.fillStyle=p.skin||'#f2c79b';ctx.beginPath();ctx.arc(0,-36,12,0,7);ctx.fill();
+ ctx.fillStyle=p.hairColor||'#2b2118';if(p.hair==='largo'){ctx.beginPath();ctx.arc(0,-38,13,Math.PI,0);ctx.fill();ctx.fillRect(-13,-38,6,30);ctx.fillRect(7,-38,6,22)}
+ else if(p.hair==='cresta'){ctx.beginPath();ctx.moveTo(-4,-46);ctx.lineTo(2,-60);ctx.lineTo(8,-46);ctx.closePath();ctx.fill()}
+ else if(p.hair!=='calvo'){ctx.beginPath();ctx.arc(0,-41,12,Math.PI,0);ctx.fill();ctx.fillRect(-12,-41,5,12)}
+ ctx.fillStyle='#1f2937';ctx.beginPath();ctx.arc(5,-35,1.8,0,7);ctx.fill();
+ ctx.strokeStyle='#b45309';ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(4,-30,4,0.2,2.4);ctx.stroke();
+ ctx.restore();
+ ctx.fillStyle='#fff';ctx.font='bold 13px system-ui';ctx.textAlign='center';
+ ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=3;ctx.strokeText(p.name,x,y-56);ctx.fillText(p.name,x,y-56)}
+function loop(){requestAnimationFrame(loop);if(!started)return;
+ let dx=joy.x,dy=joy.y;if(keys['a']||keys['arrowleft'])dx-=1;if(keys['d']||keys['arrowright'])dx+=1;
+ if(keys['w']||keys['arrowup'])dy-=1;if(keys['s']||keys['arrowdown'])dy+=1;
+ const m=Math.hypot(dx,dy);me.moving=m>0;if(dx)me.dir=dx>0?1:-1;if(m>0){me.x=Math.max(30,Math.min(WORLD-30,me.x+dx/m*4));me.y=Math.max(30,Math.min(WORLD-30,me.y+dy/m*4))}
+ const cx=me.x-W/2,cy=me.y-H/2;
+ const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#6fa653');g.addColorStop(1,'#4a7a38');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ ctx.strokeStyle='rgba(255,255,255,.07)';ctx.lineWidth=1;for(let gx=-((cx%80)+80)%80-80;gx<W+80;gx+=80){ctx.beginPath();ctx.moveTo(gx,0);ctx.lineTo(gx+H/2,H);ctx.stroke()}for(let gy=-((cy%40)+40)%40-40;gy<H+40;gy+=40){ctx.beginPath();ctx.moveTo(0,gy);ctx.lineTo(W,gy-W/4);ctx.stroke()}
+ ctx.fillStyle='#c2b280';ctx.fillRect(2830-cx,-cy,220,WORLD);const rg=ctx.createLinearGradient(2850-cx,0,3030-cx,0);rg.addColorStop(0,'#2f6fb3');rg.addColorStop(.5,'#57a8e8');rg.addColorStop(1,'#2f6fb3');ctx.fillStyle=rg;ctx.fillRect(2850-cx,-cy,180,WORLD);ctx.fillStyle='rgba(255,255,255,.35)';for(let i=0;i<40;i++)ctx.fillRect(2870-cx+((i*67)%140),((i*173-cy)% (H+100)+H+100)%(H+100)-50,26,3);
+ const vis=(x,y)=>x-cx>-140&&x-cx<W+140&&y-cy>-180&&y-cy<H+140;
+ // montaña al norte
+ if(cy<500){ctx.fillStyle='#7d8590';ctx.beginPath();ctx.moveTo(-cx,300-cy);ctx.lineTo(900-cx,-80-cy);ctx.lineTo(1800-cx,300-cy);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#9aa3ad';ctx.beginPath();ctx.moveTo(900-cx,-80-cy);ctx.lineTo(1800-cx,300-cy);ctx.lineTo(1150-cx,300-cy);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(820-cx,-18-cy);ctx.lineTo(900-cx,-80-cy);ctx.lineTo(985-cx,-14-cy);ctx.lineTo(930-cx,8-cy);ctx.lineTo(875-cx,-4-cy);ctx.closePath();ctx.fill()}
+ // caminos de tierra
+ const paths=[[0,2000,4000,2000],[2000,0,2000,4000],[0,800,2850,1600],[1200,4000,2600,1200],[3030,600,4000,1400]];
+ ctx.lineCap='round';
+ for(const pa of paths){ctx.strokeStyle='#a67c4f';ctx.lineWidth=74;ctx.beginPath();ctx.moveTo(pa[0]-cx,pa[1]-cy);ctx.lineTo(pa[2]-cx,pa[3]-cy);ctx.stroke();
+  ctx.strokeStyle='#c19a68';ctx.lineWidth=56;ctx.beginPath();ctx.moveTo(pa[0]-cx,pa[1]-cy);ctx.lineTo(pa[2]-cx,pa[3]-cy);ctx.stroke();
+  ctx.strokeStyle='rgba(120,85,50,.55)';ctx.lineWidth=7;ctx.setLineDash([26,34]);
+  ctx.beginPath();ctx.moveTo(pa[0]-cx-14,pa[1]-cy);ctx.lineTo(pa[2]-cx-14,pa[3]-cy);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(pa[0]-cx+14,pa[1]-cy);ctx.lineTo(pa[2]-cx+14,pa[3]-cy);ctx.stroke();ctx.setLineDash([])}
+ // textura pasto, flores y piedritas (determinista por casilla)
+ for(let gx=Math.floor(cx/90)*90;gx<cx+W+90;gx+=90)for(let gy=Math.floor(cy/90)*90;gy<cy+H+90;gy+=90){
+  let h=Math.abs(Math.sin(gx*12.9898+gy*78.233)*43758.5453)%1;const x=gx-cx+h*70,y=gy-cy+((h*97)%70);
+  ctx.strokeStyle='rgba(46,107,46,.8)';ctx.lineWidth=2;
+  for(let b=0;b<5;b++){ctx.beginPath();ctx.moveTo(x+b*4-8,y);ctx.lineTo(x+b*4-10,y-9-((h*13+b)%6));ctx.stroke()}
+  if(h>0.72){ctx.fillStyle=['#fff','#fde047','#f9a8d4','#c4b5fd'][Math.floor(h*40)%4];
+   for(let f=0;f<5;f++){ctx.beginPath();ctx.arc(x+Math.cos(f*1.26)*5,y+Math.sin(f*1.26)*5,3.4,0,7);ctx.fill()}
+   ctx.fillStyle='#f59e0b';ctx.beginPath();ctx.arc(x,y,3,0,7);ctx.fill()}
+  if(h<0.18){ctx.fillStyle='#9aa3ad';ctx.beginPath();ctx.ellipse(x,y,7,4.5,0,0,7);ctx.fill()}}
+ // puente de madera sobre el río
+ if(vis(2940,2000)){const x=2940-cx,y=2000-cy;ctx.fillStyle='rgba(0,0,0,.25)';ctx.fillRect(x-150,y+16,300,18);
+  ctx.fillStyle='#8a6a48';ctx.fillRect(x-150,y-26,300,52);
+  ctx.strokeStyle='#6e5439';ctx.lineWidth=3;for(let i=-140;i<150;i+=28){ctx.beginPath();ctx.moveTo(x+i,y-26);ctx.lineTo(x+i,y+26);ctx.stroke()}
+  ctx.fillStyle='#a67c4f';ctx.fillRect(x-150,y-38,300,10);ctx.fillRect(x-150,y+28,300,10);
+  ctx.fillStyle='#6e5439';for(let i=-140;i<150;i+=46){ctx.fillRect(x+i,y-44,9,20);ctx.fillRect(x+i,y+24,9,20)}}
+
+ for(const b of buildings)if(vis(b.x,b.y)){const x=b.x-cx,y=b.y-cy;
+  ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(x+8,y+14,42,13,0,0,7);ctx.fill();
+  if(b.type==='casa'||b.type==='torre'){const h=b.type==='torre'?95:58,w=b.type==='torre'?34:46;
+   ctx.fillStyle='#8a6a48';ctx.fillRect(x-w/2,y-h,w,h);ctx.fillStyle='#6e5439';ctx.beginPath();ctx.moveTo(x+w/2,y-h);ctx.lineTo(x+w/2+16,y-h-12);ctx.lineTo(x+w/2+16,y-12);ctx.lineTo(x+w/2,y);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#a33b2e';ctx.beginPath();ctx.moveTo(x-w/2-8,y-h);ctx.lineTo(x,y-h-30);ctx.lineTo(x+w/2+8,y-h);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#7c2d22';ctx.beginPath();ctx.moveTo(x,y-h-30);ctx.lineTo(x+w/2+24,y-h-12);ctx.lineTo(x+w/2+8,y-h);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#4a2f1d';ctx.fillRect(x-8,y-26,16,26);ctx.fillStyle='#fbbf24';ctx.fillRect(x-w/2+7,y-h+16,11,11);ctx.fillRect(x+w/2-18,y-h+16,11,11)}
+  else if(b.type==='pared'){ctx.fillStyle='#9a7b55';ctx.fillRect(x-34,y-34,68,34);ctx.fillStyle='#7a5f40';ctx.beginPath();ctx.moveTo(x+34,y-34);ctx.lineTo(x+46,y-44);ctx.lineTo(x+46,y-10);ctx.lineTo(x+34,y);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#b08d63';ctx.beginPath();ctx.moveTo(x-34,y-34);ctx.lineTo(x-22,y-44);ctx.lineTo(x+46,y-44);ctx.lineTo(x+34,y-34);ctx.closePath();ctx.fill()}
+  else{ctx.font='52px serif';ctx.textAlign='center';ctx.fillText(emoji[b.type]||'🏠',x,y)}
+  ctx.fillStyle='#fff';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.fillText(b.owner,x,y+24)}
+ for(const r of resources)if(r.hp>0&&vis(r.x,r.y)){const x=r.x-cx,y=r.y-cy;
+  if(r.type==='arbol'){ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(x+10,y+16,30,9,0,0,7);ctx.fill();ctx.fillStyle='#5d4028';ctx.beginPath();ctx.moveTo(x-9,y+20);ctx.quadraticCurveTo(x-4,y-18,x-2,y-34);ctx.lineTo(x+7,y-34);ctx.quadraticCurveTo(x+8,y-8,x+11,y+20);ctx.closePath();ctx.fill();ctx.strokeStyle='#5d4028';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(x,y-26);ctx.lineTo(x-26,y-48);ctx.moveTo(x+3,y-30);ctx.lineTo(x+28,y-52);ctx.stroke();ctx.fillStyle='#1e5426';ctx.beginPath();ctx.arc(x+8,y-42,44,0,7);ctx.fill();ctx.fillStyle='#2e7d32';ctx.beginPath();ctx.arc(x,y-56,42,0,7);ctx.fill();ctx.fillStyle='#43a047';ctx.beginPath();ctx.arc(x-18,y-68,27,0,7);ctx.arc(x+20,y-64,24,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,200,.25)';ctx.beginPath();ctx.arc(x-14,y-76,16,0,7);ctx.fill();
+   ctx.fillStyle='#388e3c';ctx.beginPath();ctx.arc(x-30,y-38,25,0,7);ctx.arc(x+30,y-38,25,0,7);ctx.fill()}
+  else if(r.type==='roca'){ctx.fillStyle='#8a8f96';ctx.beginPath();ctx.ellipse(x,y,22,15,0,0,7);ctx.fill();ctx.fillStyle='#a7adb5';ctx.beginPath();ctx.ellipse(x-6,y-6,12,8,0,0,7);ctx.fill()}
+  else{ctx.fillStyle='#3d8b3d';ctx.beginPath();ctx.arc(x,y,16,0,7);ctx.fill();ctx.fillStyle='#e11d48';
+   [[-8,-4],[6,-8],[0,6],[10,4]].forEach(o=>{ctx.beginPath();ctx.arc(x+o[0],y+o[1],4,0,7);ctx.fill()})}}
+ ctx.font='30px serif';ctx.textAlign='center';
+ for(const a of animals)if(vis(a.x,a.y))ctx.fillText(emoji[a.kind],a.x-cx,a.y-cy);
+ for(const p of players)if(p.id!==id&&vis(p.x,p.y))drawPlayer(p,cx,cy);
+ drawPlayer(me,cx,cy);
+ ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(W-128,H-128,120,120);
+ ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(W-128+me.x/WORLD*120,H-128+me.y/WORLD*120,4,0,7);ctx.fill();
+ ctx.fillStyle='#fbbf24';for(const p of players){ctx.beginPath();ctx.arc(W-128+p.x/WORLD*120,H-128+p.y/WORLD*120,3,0,7);ctx.fill()}
+}
+try{const sv=JSON.parse(localStorage.getItem('avatar'));if(sv){document.getElementById('name').value=sv.name||'';['cape','skin','hair','hairColor','armor','weapon'].forEach(k=>{if(sv[k])document.getElementById(k).value=sv[k]})}}catch(e){}
+updPrev();
+(function prevLoop(){requestAnimationFrame(prevLoop);if(started)return;const pc=document.getElementById('prev');if(!pc)return;
+ const old=ctx;const pctx=pc.getContext('2d');pctx.clearRect(0,0,180,190);
+ const keep={x:me.x,y:me.y,moving:me.moving};me.x=90;me.y=120;me.moving=true;
+ // dibuja usando el mismo drawPlayer sobre el canvas de vista previa
+ const mainCtx=ctx;Object.defineProperty(window,'_pctx',{value:pctx});
+ drawPlayerPrev(pctx);me.x=keep.x;me.y=keep.y;me.moving=keep.moving})();
+function drawPlayerPrev(c){const t=Date.now()/130,sw=Math.sin(t)*13,bob=Math.abs(Math.sin(t))*4,x=90,y=120-bob;
+ c.fillStyle='rgba(0,0,0,.3)';c.beginPath();c.ellipse(x+6,148,26,8,0,0,7);c.fill();c.save();c.translate(x,y);c.scale(1.5,1.5);
+ c.fillStyle=me.cape;c.beginPath();c.moveTo(-6,-26);c.quadraticCurveTo(-28,-6+Math.sin(t)*4,-21,21);c.lineTo(-4,16);c.closePath();c.fill();
+ c.lineCap='round';c.strokeStyle='#3f4756';c.lineWidth=9;c.beginPath();c.moveTo(-4,8);c.lineTo(-4-sw,24);c.stroke();
+ c.strokeStyle='#596273';c.beginPath();c.moveTo(5,8);c.lineTo(5+sw,24);c.stroke();
+ c.fillStyle='#2b2118';c.fillRect(-10-sw,22,13,6);c.fillRect(-1+sw,22,13,6);
+ c.fillStyle=me.armor;c.beginPath();c.roundRect(-13,-24,26,34,7);c.fill();c.fillStyle=me.cape;c.fillRect(-13,-24,26,7);
+ c.fillStyle='#6b4f2a';c.fillRect(-13,4,26,6);
+ c.strokeStyle=me.armor;c.lineWidth=8;c.beginPath();c.moveTo(-11,-18);c.lineTo(-15+sw*0.8,2);c.stroke();
+ c.beginPath();c.moveTo(11,-18);c.lineTo(17-sw*0.8,0);c.stroke();
+ c.fillStyle=me.skin;c.beginPath();c.arc(-15+sw*0.8,4,5,0,7);c.arc(17-sw*0.8,2,5,0,7);c.fill();
+ drawWeapon(c,17-sw*0.8,2);
+ c.fillStyle=me.skin;c.beginPath();c.arc(0,-36,12,0,7);c.fill();drawHair(c);
+ c.fillStyle='#1f2937';c.beginPath();c.arc(5,-35,1.8,0,7);c.fill();c.restore();
+ c.fillStyle='#fff';c.font='bold 14px system-ui';c.textAlign='center';c.fillText(me.name,90,182)}
+function drawHair(c){c.fillStyle=me.hairColor;if(me.hair==='calvo')return;
+ if(me.hair==='largo'){c.beginPath();c.arc(0,-38,13,Math.PI,0);c.fill();c.fillRect(-13,-38,6,30);c.fillRect(7,-38,6,22)}
+ else if(me.hair==='cresta'){c.beginPath();c.moveTo(-4,-46);c.lineTo(2,-60);c.lineTo(8,-46);c.closePath();c.fill()}
+ else{c.beginPath();c.arc(0,-41,12,Math.PI,0);c.fill();c.fillRect(-12,-41,5,12)}}
+function drawWeapon(c,hx,hy){if(me.weapon==='hacha'){c.strokeStyle='#6b4f2a';c.lineWidth=4;c.beginPath();c.moveTo(hx,hy+6);c.lineTo(hx+12,hy-20);c.stroke();
+  c.fillStyle='#c0c6ce';c.beginPath();c.arc(hx+16,hy-18,11,-1.2,1.4);c.fill()}
+ else if(me.weapon==='arco'){c.strokeStyle='#6b4f2a';c.lineWidth=4;c.beginPath();c.arc(hx+8,hy-8,20,-1.2,1.2);c.stroke();
+  c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.moveTo(hx+8+20*Math.cos(-1.2),hy-8+20*Math.sin(-1.2));c.lineTo(hx+8+20*Math.cos(1.2),hy-8+20*Math.sin(1.2));c.stroke()}
+ else if(me.weapon==='baston'){c.strokeStyle='#6b4f2a';c.lineWidth=4;c.beginPath();c.moveTo(hx,hy+10);c.lineTo(hx+10,hy-26);c.stroke();
+  c.fillStyle='#a855f7';c.beginPath();c.arc(hx+11,hy-30,7,0,7);c.fill()}
+ else{c.strokeStyle='#e8edf5';c.lineWidth=5;c.beginPath();c.moveTo(hx,hy);c.lineTo(hx+13,hy-22);c.stroke()}}
+loop();
+</script></body></html>
